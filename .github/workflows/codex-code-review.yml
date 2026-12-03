@@ -1,0 +1,232 @@
+name: Codex 코드 리뷰
+
+on:
+  pull_request:
+    types: [opened]
+  issue_comment:
+    types: [created]
+
+# PR 마다 하나만 돈다. 새 요청이 오면 이전 실행을 취소한다.
+concurrency:
+  group: codex-review-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  # 리뷰할 PR head 를 정하고, /review 댓글이면 시작 표시와 Check Run 을 만든다.
+  prepare:
+    # fork 에서 온 pull_request 이벤트에는 secret 이 실리지 않아 리뷰가 늘 실패한다. 그 경우는 건너뛴다.
+    # fork PR 은 관리자가 변경 파일을 본 뒤 `/review` 댓글로 돌린다. issue_comment 는 main 의 워크플로와
+    # secret 으로 돌기 때문에, 댓글 작성자가 저장소 관계자일 때만 받는다.
+    if: |
+      github.actor != 'dependabot[bot]' &&
+      github.actor != 'github-actions[bot]' && (
+        (github.event_name == 'pull_request' &&
+         github.event.pull_request.head.repo.full_name == github.repository) ||
+        (github.event_name == 'issue_comment' &&
+         github.event.issue.pull_request != null &&
+         contains(github.event.comment.body, '/review') &&
+         contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association))
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+      issues: write
+      checks: write
+    outputs:
+      pr_number: ${{ steps.pr.outputs.pr_number }}
+      head_sha: ${{ steps.pr.outputs.head_sha }}
+      base_ref: ${{ steps.pr.outputs.base_ref }}
+      check_id: ${{ steps.check-create.outputs.check_id }}
+    steps:
+      - name: PR 정보 조회
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          gh pr view "$PR_NUMBER" --repo "$REPO" --json headRefOid,baseRefName \
+            --jq '"head_sha=\(.headRefOid)\nbase_ref=\(.baseRefName)"' >> "$GITHUB_OUTPUT"
+          echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: PR 에 Check Run 등록 (issue_comment 트리거 전용)
+        id: check-create
+        if: github.event_name == 'issue_comment'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ steps.pr.outputs.head_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          CHECK_ID=$(gh api "repos/$REPO/check-runs" -X POST \
+            -f name="Codex 코드 리뷰" \
+            -f head_sha="$HEAD_SHA" \
+            -f status="in_progress" \
+            -f details_url="$RUN_URL" \
+            -q .id)
+          echo "check_id=$CHECK_ID" >> "$GITHUB_OUTPUT"
+
+      - name: /review 댓글에 시작 reaction 추가
+        if: github.event_name == 'issue_comment'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+        run: |
+          gh api "repos/$REPO/issues/comments/$COMMENT_ID/reactions" --method POST --field content=eyes || true
+
+  # Codex 는 쓰기 권한과 GitHub 토큰 없이 돈다. 결과 JSON 만 다음 job 에 넘긴다.
+  codex-review:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      final_message: ${{ steps.run-codex.outputs.final-message }}
+    steps:
+      - name: PR head 체크아웃
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: PR 본문과 diff 준비
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.prepare.outputs.pr_number }}
+          BASE_REF: ${{ needs.prepare.outputs.base_ref }}
+          REVIEW_DIR: ${{ runner.temp }}/codex-review
+        run: |
+          mkdir -p "$REVIEW_DIR"
+          gh pr view "$PR_NUMBER" --repo "$REPO" --json title,body \
+            --jq '"# \(.title)\n\n\(.body)"' > "$REVIEW_DIR/pr.md"
+          git diff "origin/$BASE_REF...HEAD" -- . ':(exclude)pnpm-lock.yaml' ':(exclude)*__snapshots__*' \
+            > "$REVIEW_DIR/diff.patch"
+          export REVIEW_DIR
+          envsubst '$PR_NUMBER $REPO $REVIEW_DIR' < .github/workflows/code-review-prompt.txt > "$REVIEW_DIR/prompt.txt"
+
+      - name: Codex 코드 리뷰 실행
+        id: run-codex
+        uses: openai/codex-action@v1.14
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: ${{ runner.temp }}/codex-review/prompt.txt
+          permission-profile: ":read-only"
+          output-schema: |
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["body", "comments"],
+              "properties": {
+                "body": { "type": "string" },
+                "comments": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["path", "line", "body"],
+                    "properties": {
+                      "path": { "type": "string" },
+                      "line": { "type": "integer" },
+                      "body": { "type": "string" }
+                    }
+                  }
+                }
+              }
+            }
+
+  # 리뷰 게시와 이전 리뷰 정리, /review 댓글의 종료 표시를 맡는다.
+  post-review:
+    needs: [prepare, codex-review]
+    if: always() && needs.prepare.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      issues: write
+      checks: write
+    steps:
+      - name: 이전 Codex 리뷰 접기
+        if: needs.codex-review.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.prepare.outputs.pr_number }}
+        run: |
+          # 제출된 COMMENT 리뷰는 REST 로 삭제할 수 없고 dismiss 도 APPROVED 와 CHANGES_REQUESTED 에만 되므로 접는다.
+          gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/reviews?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- codex-review -->"))) | .node_id' \
+            | while read -r review_node_id; do
+              gh api graphql \
+                -f query='mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }' \
+                -F id="$review_node_id" || true
+            done
+
+      - name: 리뷰 게시
+        if: needs.codex-review.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.prepare.outputs.pr_number }}
+          HEAD_SHA: ${{ needs.prepare.outputs.head_sha }}
+          CODEX_FINAL_MESSAGE: ${{ needs.codex-review.outputs.final_message }}
+        run: |
+          payload=$(mktemp)
+          # 🔴·🟡 로 시작하지 않거나 너무 짧은 인라인 발견은 버린다.
+          printf '%s' "$CODEX_FINAL_MESSAGE" | jq --arg sha "$HEAD_SHA" '{
+            commit_id: $sha,
+            event: "COMMENT",
+            body: ("<!-- codex-review -->\n" + .body),
+            comments: [.comments[]
+              | select((.body | length) >= 12 and (.body | test("^\\s*(🔴|🟡)")))
+              | {path, line, side: "RIGHT", body}]
+          }' > "$payload"
+          if gh api "repos/$REPO/pulls/$PR_NUMBER/reviews" --method POST --input "$payload" > /dev/null; then
+            exit 0
+          fi
+          # 인라인 위치가 diff 에 없으면 리뷰 전체가 거절된다. 인라인 발견을 본문으로 옮겨 다시 게시한다.
+          echo "인라인 리뷰 게시가 거절돼 본문으로 옮겨 다시 게시한다."
+          jq '{
+            commit_id, event,
+            body: (.body + (if (.comments | length) > 0
+              then "\n\n## 위치를 붙이지 못한 인라인 발견\n\n" + ([.comments[] | "- `\(.path):\(.line)` \(.body)"] | join("\n"))
+              else "" end)),
+            comments: []
+          }' "$payload" > "$payload.fallback"
+          gh api "repos/$REPO/pulls/$PR_NUMBER/reviews" --method POST --input "$payload.fallback" > /dev/null
+
+      - name: /review 댓글에 종료 reaction 추가
+        if: always() && github.event_name == 'issue_comment'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          OUTCOME: ${{ needs.codex-review.result }}
+        run: |
+          if [ "$OUTCOME" = "success" ]; then CONTENT="+1"; else CONTENT="-1"; fi
+          gh api "repos/$REPO/issues/comments/$COMMENT_ID/reactions" --method POST --field content="$CONTENT" || true
+
+      - name: Check Run 완료 마킹
+        if: always() && needs.prepare.outputs.check_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CHECK_ID: ${{ needs.prepare.outputs.check_id }}
+          CODEX_RESULT: ${{ needs.codex-review.result }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [ "$CODEX_RESULT" = "success" ] && [ "$JOB_STATUS" = "success" ]; then
+            CONCLUSION="success"
+          elif [ "$CODEX_RESULT" = "cancelled" ]; then
+            CONCLUSION="cancelled"
+          else
+            CONCLUSION="failure"
+          fi
+          gh api "repos/$REPO/check-runs/$CHECK_ID" -X PATCH -f status="completed" -f conclusion="$CONCLUSION" || true
+
+      - name: 리뷰 실패를 체크에 알림
+        if: always() && needs.codex-review.result != 'success'
+        run: |
+          echo "Codex 리뷰 job 이 ${{ needs.codex-review.result }} 로 끝났다."
+          exit 1
