@@ -141,7 +141,7 @@ nhncloud instance create --help
 | Deploy | 좌표 탐색, 배포 실행과 서버별 결과, 배포 이력 필터, 바이너리 전송 | [deploy.md](../skills/nhncloud-cli/references/deploy.md) |
 | Instance·Network·Volume·Floating IP | 리소스 탐색 뒤 조회·생성·변경 | [iaas.md](../skills/nhncloud-cli/references/iaas.md) |
 | Load Balancer | 대상 탐색, IP ACL 변경과 부분 실패 복구, 인증서 업로드부터 HTTPS 리스너와 Host 규칙까지 | [loadbalancer.md](../skills/nhncloud-cli/references/loadbalancer.md) |
-| NCR | registry 조회 뒤 image와 tag 탐색 | [ncr.md](../skills/nhncloud-cli/references/ncr.md) |
+| NCR | registry 조회, Docker 로그인, image와 tag 탐색 | [ncr.md](../skills/nhncloud-cli/references/ncr.md) |
 | NKS | 지원 버전과 리소스를 조회한 뒤 변경 | [nks.md](../skills/nhncloud-cli/references/nks.md) |
 | NCS | template을 기준으로 workload를 만들고 관찰 | [ncs.md](../skills/nhncloud-cli/references/ncs.md) |
 | API Gateway | service·stage·resource 탐색 뒤 설정·배포 | [apigateway.md](../skills/nhncloud-cli/references/apigateway.md) |
@@ -219,6 +219,8 @@ IaaS 서비스는 profile의 Keystone 자격증명과 region을 해석하고 토
 Management API는 공통 UAK 정적 헤더와 profile의 NCR appkey를 쓴다.
 image와 tag 조회는 registry 응답의 host를 검증한 뒤 Harbor REST에 UAK Basic Auth로 접근한다.
 관리 API와 data plane 응답을 같은 봉투로 가정하지 않는다.
+Docker 로그인은 주소의 호스트가 프로필의 망과 일치하는지 검사한 뒤 UAK Secret을 Docker 표준 입력에 전달한다.
+주소를 생략하면 Management API에서 로그인할 호스트를 찾는다.
 
 ### API Gateway 배포
 

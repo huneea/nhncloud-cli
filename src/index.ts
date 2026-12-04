@@ -53,6 +53,7 @@ import { volumeCommand as instanceVolumeCommand } from "./commands/instance/volu
 import { volumesCommand } from "./commands/instance/volumes.js";
 import { securityGroupCommand as instanceSecurityGroupCommand } from "./commands/instance/security-group.js";
 import { listCommand as ncrListCommand } from "./commands/ncr/list.js";
+import { loginCommand as ncrLoginCommand } from "./commands/ncr/login.js";
 import { getCommand as ncrGetCommand } from "./commands/ncr/get.js";
 import { imagesCommand as ncrImagesCommand } from "./commands/ncr/images.js";
 import { tagsCommand as ncrTagsCommand } from "./commands/ncr/tags.js";
@@ -173,6 +174,7 @@ Agent workflow:
   1. nhncloud ncr list --json
   2. nhncloud ncr images <registry> --json
   3. nhncloud ncr tags <registry> <repository> --json
+  Docker 로그인 명령 미리보기: nhncloud ncr login <registry-address> --dry-run
 `;
 
 const nksAgentWorkflow = `
@@ -355,6 +357,7 @@ const ncrCommand = new Command("ncr")
   .description("NHN Container Registry 관련 명령")
   .addHelpText("after", ncrAgentWorkflow);
 ncrCommand.addCommand(ncrListCommand);
+ncrCommand.addCommand(ncrLoginCommand);
 ncrCommand.addCommand(ncrGetCommand);
 ncrCommand.addCommand(ncrImagesCommand);
 ncrCommand.addCommand(ncrTagsCommand);
