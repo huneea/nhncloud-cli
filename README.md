@@ -141,6 +141,7 @@ nhncloud loadbalancer list                                    # 로드밸런서
 nhncloud loadbalancer listener list --loadbalancer <lb>       # 로드밸런서 리스너
 nhncloud loadbalancer certificate upload --name <name> --certificate-file cert.pem --private-key-file key.pem --dry-run  # TLS 인증서 업로드 미리보기
 nhncloud ncr list                                             # 컨테이너 레지스트리
+nhncloud ncr login example-kr1-registry.container.nhncloud.com --dry-run  # Docker 로그인 미리보기
 nhncloud nks cluster list                                     # Kubernetes 클러스터
 nhncloud deploy artifacts                                     # 배포 아티팩트
 nhncloud deploy scenarios --artifact-id <id> --server-group-id <id>  # 서버그룹 시나리오
@@ -187,6 +188,16 @@ nhncloud --help
 nhncloud instance --help
 nhncloud instance create --help
 ```
+
+### NCR Docker 로그인
+
+`nhncloud ncr login <registry-address> --profile <name>`을 실행하면 Docker가 프로필의 User Access Key로 NCR에 로그인한다.
+주소를 생략하면 해당 프로필의 NCR 목록을 조회한다. 로그인할 호스트가 하나면 자동으로 사용하고, 여러 개면 터미널에서 고른다.
+목록 조회에는 프로필의 NCR appkey가 필요하다.
+`--dry-run`은 주소와 자격증명을 가린 명령을 보여 준다.
+
+Docker에 자격증명 저장 도구가 없으면 Docker가 설정 파일(기본 `~/.docker/config.json`)에 자격증명을 암호화 없이 base64로 저장할 수 있다.
+Docker의 `credsStore`에 자격증명 저장 도구를 설정하는 것을 권장한다. macOS에서는 `osxkeychain`을 사용할 수 있다.
 
 ### 출력 형식을 골라요
 
