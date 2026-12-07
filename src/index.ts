@@ -53,6 +53,7 @@ import { volumeCommand as instanceVolumeCommand } from "./commands/instance/volu
 import { volumesCommand } from "./commands/instance/volumes.js";
 import { securityGroupCommand as instanceSecurityGroupCommand } from "./commands/instance/security-group.js";
 import { listCommand as ncrListCommand } from "./commands/ncr/list.js";
+import { loginCommand as ncrLoginCommand } from "./commands/ncr/login.js";
 import { getCommand as ncrGetCommand } from "./commands/ncr/get.js";
 import { imagesCommand as ncrImagesCommand } from "./commands/ncr/images.js";
 import { tagsCommand as ncrTagsCommand } from "./commands/ncr/tags.js";
@@ -77,6 +78,20 @@ import { instanceCommand as rdsMysqlInstanceCommand } from "./commands/rds-mysql
 import { schemaCommand as rdsMysqlSchemaCommand } from "./commands/rds-mysql/schema.js";
 import { userCommand as rdsMysqlUserCommand } from "./commands/rds-mysql/user.js";
 import { jobCommand as rdsMysqlJobCommand } from "./commands/rds-mysql/job.js";
+import { backupCommand as rdsMysqlBackupCommand, backupInfoCommand as rdsMysqlBackupInfoCommand } from "./commands/rds-mysql/backup.js";
+import { binlogCommand as rdsMysqlBinlogCommand } from "./commands/rds-mysql/binlog.js";
+import { haCommandGroup as rdsMysqlHaCommand } from "./commands/rds-mysql/ha.js";
+import { parameterGroupCommand as rdsMysqlParameterGroupCommand } from "./commands/rds-mysql/parameter-group.js";
+import { availabilityZoneCommand as rdsMysqlAvailabilityZoneCommand, dbVersionCommand as rdsMysqlDbVersionCommand, flavorCommand as rdsMysqlFlavorCommand, projectCommand as rdsMysqlProjectCommand, subnetCommand as rdsMysqlSubnetCommand } from "./commands/rds-mysql/lookup.js";
+import { storageCommand as rdsMysqlStorageCommand } from "./commands/rds-mysql/storage.js";
+import { restoreCommand as rdsMysqlRestoreCommand } from "./commands/rds-mysql/restore.js";
+import { certificateCommand as rdsMysqlCertificateCommand } from "./commands/rds-mysql/certificate.js";
+import { logFileCommand as rdsMysqlLogFileCommand } from "./commands/rds-mysql/log-file.js";
+import { dbSecurityGroupCommand as rdsMysqlDbSecurityGroupCommand } from "./commands/rds-mysql/security-group.js";
+import { userGroupCommand as rdsMysqlUserGroupCommand } from "./commands/rds-mysql/user-group.js";
+import { notificationGroupCommand as rdsMysqlNotificationGroupCommand } from "./commands/rds-mysql/notification-group.js";
+import { metricCommand as rdsMysqlMetricCommand } from "./commands/rds-mysql/metric.js";
+import { eventCommand as rdsMysqlEventCommand, eventSubscriptionCommand as rdsMysqlEventSubscriptionCommand } from "./commands/rds-mysql/event.js";
 import { zoneCommand as dnsplusZoneCommand } from "./commands/dnsplus/zone.js";
 import { recordsetCommand as dnsplusRecordsetCommand } from "./commands/dnsplus/recordset.js";
 import { listCommand as loadBalancerListCommand } from "./commands/loadbalancer/list.js";
@@ -171,6 +186,7 @@ Agent workflow:
   1. nhncloud ncr list --json
   2. nhncloud ncr images <registry> --json
   3. nhncloud ncr tags <registry> <repository> --json
+  Docker 로그인 명령 미리보기: nhncloud ncr login <registry-address> --dry-run
 `;
 
 const nksAgentWorkflow = `
@@ -362,6 +378,7 @@ const ncrCommand = new Command("ncr")
   .description("NHN Container Registry 관련 명령")
   .addHelpText("after", ncrAgentWorkflow);
 ncrCommand.addCommand(ncrListCommand);
+ncrCommand.addCommand(ncrLoginCommand);
 ncrCommand.addCommand(ncrGetCommand);
 ncrCommand.addCommand(ncrImagesCommand);
 ncrCommand.addCommand(ncrTagsCommand);
@@ -413,11 +430,31 @@ program.addCommand(skmCommand);
 
 // RDS for MySQL 커맨드 그룹
 const rdsMysqlCommand = new Command("rds-mysql")
-  .description("NHN Cloud RDS for MySQL DB 인스턴스·스키마·사용자 명령");
+  .description("NHN Cloud RDS for MySQL DB 인스턴스·스키마·사용자·파라미터 그룹·바이너리 로그·스토리지·백업·고가용성 조회와 변경, 사양·서브넷 조회 명령");
 rdsMysqlCommand.addCommand(rdsMysqlInstanceCommand);
 rdsMysqlCommand.addCommand(rdsMysqlSchemaCommand);
 rdsMysqlCommand.addCommand(rdsMysqlUserCommand);
 rdsMysqlCommand.addCommand(rdsMysqlJobCommand);
+rdsMysqlCommand.addCommand(rdsMysqlParameterGroupCommand);
+rdsMysqlCommand.addCommand(rdsMysqlBinlogCommand);
+rdsMysqlCommand.addCommand(rdsMysqlStorageCommand);
+rdsMysqlCommand.addCommand(rdsMysqlBackupInfoCommand);
+rdsMysqlCommand.addCommand(rdsMysqlBackupCommand);
+rdsMysqlCommand.addCommand(rdsMysqlRestoreCommand);
+rdsMysqlCommand.addCommand(rdsMysqlCertificateCommand);
+rdsMysqlCommand.addCommand(rdsMysqlLogFileCommand);
+rdsMysqlCommand.addCommand(rdsMysqlHaCommand);
+rdsMysqlCommand.addCommand(rdsMysqlDbSecurityGroupCommand);
+rdsMysqlCommand.addCommand(rdsMysqlUserGroupCommand);
+rdsMysqlCommand.addCommand(rdsMysqlNotificationGroupCommand);
+rdsMysqlCommand.addCommand(rdsMysqlMetricCommand);
+rdsMysqlCommand.addCommand(rdsMysqlEventCommand);
+rdsMysqlCommand.addCommand(rdsMysqlEventSubscriptionCommand);
+rdsMysqlCommand.addCommand(rdsMysqlFlavorCommand);
+rdsMysqlCommand.addCommand(rdsMysqlDbVersionCommand);
+rdsMysqlCommand.addCommand(rdsMysqlSubnetCommand);
+rdsMysqlCommand.addCommand(rdsMysqlAvailabilityZoneCommand);
+rdsMysqlCommand.addCommand(rdsMysqlProjectCommand);
 
 program.addCommand(rdsMysqlCommand);
 

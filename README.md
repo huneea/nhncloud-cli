@@ -144,6 +144,7 @@ nhncloud loadbalancer certificate upload --name <name> --certificate-file cert.p
 nhncloud privatedns zone list                                 # Private DNS zone 목록
 nhncloud privatedns record create <zone> --name www --type A --record 10.0.0.1 --dry-run  # 레코드 세트 생성 미리보기
 nhncloud ncr list                                             # 컨테이너 레지스트리
+nhncloud ncr login example-kr1-registry.container.nhncloud.com --dry-run  # Docker 로그인 미리보기
 nhncloud nks cluster list                                     # Kubernetes 클러스터
 nhncloud deploy artifacts                                     # 배포 아티팩트
 nhncloud deploy scenarios --artifact-id <id> --server-group-id <id>  # 서버그룹 시나리오
@@ -154,10 +155,24 @@ nhncloud logncrash export --query '<lucene>' --from 1h --to now --output logs.js
 nhncloud apigateway service list                              # API Gateway 서비스
 nhncloud apigateway stage deploy create <service-id> <stage-id> --yes  # API Gateway 스테이지 배포
 nhncloud skm key list <keystore-id>                           # Secure Key Manager 키 목록
+printf '%s' "$VALUE" | nhncloud skm key create <keystore-id> --type secret --name <name>   # 기밀 데이터 새로 만들기
 nhncloud skm secret get <key-id> --quiet                      # 기밀 데이터 원문
 nhncloud skm secret get <key-id> --field <name> --quiet       # JSON 기밀 데이터의 필드 하나
 printf '%s' "$VALUE" | nhncloud skm secret patch <key-id> <field> --replace --yes   # JSON 기밀 데이터의 필드 하나만 바꾸기
 nhncloud rds-mysql user list <db-instance-id>                  # RDS for MySQL DB 사용자 목록
+nhncloud rds-mysql binlog list <db-instance-id> --deletable   # 삭제할 수 있는 바이너리 로그
+nhncloud rds-mysql binlog purge <db-instance-id> --before mysql-bin.000010   # 지울 파일 수와 크기만 미리보기
+nhncloud rds-mysql storage expand <db-instance-id> --size 300 --yes --wait    # 스토리지를 300GB 로 늘리고 완료까지 대기
+nhncloud rds-mysql backup create --name nightly --method full --instance <db-instance-id>   # 수동 백업 미리보기
+nhncloud rds-mysql restore point-in-time <db-instance-id> --name restored --time 2026-01-31T09:00:00+09:00   # 시점 복원 미리보기. 새 DB 인스턴스를 만든다
+nhncloud rds-mysql log-file get <db-instance-id> error.log --type error   # 로그 파일 내용 (최대 65533 바이트)
+nhncloud rds-mysql notification-group get <notification-group-id>   # 알림 그룹이 감시하는 DB 인스턴스와 사용자 그룹
+nhncloud rds-mysql notification-group update <notification-group-id> --add-instance <db-instance-id>   # 감시 대상 추가 미리보기
+nhncloud rds-mysql metric statistics <db-instance-id> --metric CPU_USAGE --last 1h   # 최근 1시간 성능 지표
+nhncloud rds-mysql db-security-group rule create <db-security-group-id> --direction ingress --cidr 10.0.0.0/24 --port db   # 규칙 추가 미리보기
+nhncloud rds-mysql flavor list                                # RDS for MySQL DB 인스턴스 사양 (create 에 넣을 ID)
+nhncloud rds-mysql instance restart <db-instance-id> --online-failover   # 고가용성 DB 인스턴스를 장애 조치로 재시작 (미리보기)
+nhncloud rds-mysql instance delete <db-instance-id>           # 삭제 미리보기. 삭제 보호가 켜져 있으면 막는다
 nhncloud rds-mysql user create <db-instance-id> --name app --host '10.0.0.%' --authority crud --password-file ./pw.txt   # 미리보기
 nhncloud rds-mysql user create <db-instance-id> --name app --host '10.0.0.%' --authority crud --password-file ./pw.txt --yes --wait   # 반영하고 완료까지 대기
 nhncloud dnsplus zone list                                    # DNS Plus 존 목록
@@ -176,6 +191,16 @@ nhncloud --help
 nhncloud instance --help
 nhncloud instance create --help
 ```
+
+### NCR Docker 로그인
+
+`nhncloud ncr login <registry-address> --profile <name>`을 실행하면 Docker가 프로필의 User Access Key로 NCR에 로그인한다.
+주소를 생략하면 해당 프로필의 NCR 목록을 조회한다. 로그인할 호스트가 하나면 자동으로 사용하고, 여러 개면 터미널에서 고른다.
+목록 조회에는 프로필의 NCR appkey가 필요하다.
+`--dry-run`은 주소와 자격증명을 가린 명령을 보여 준다.
+
+Docker에 자격증명 저장 도구가 없으면 Docker가 설정 파일(기본 `~/.docker/config.json`)에 자격증명을 암호화 없이 base64로 저장할 수 있다.
+Docker의 `credsStore`에 자격증명 저장 도구를 설정하는 것을 권장한다. macOS에서는 `osxkeychain`을 사용할 수 있다.
 
 ### 출력 형식을 골라요
 
