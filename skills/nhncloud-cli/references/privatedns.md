@@ -155,7 +155,7 @@ nhncloud privatedns zone delete example.net. \
 ## 실패와 재실행
 
 - 같은 이름의 zone이 이미 있거나, 같은 이름과 타입의 레코드 세트가 이미 있으면 create가 거부한다.
-- 결과를 모르는 실패(시간 초과, 연결 오류)가 나면 바로 다시 실행하지 말고 `record list`나 `zone list`로 반영 여부를 먼저 확인한다.
+- 결과를 모르는 실패(시간 초과, 연결 오류, HTTP 5xx)가 나면 바로 다시 실행하지 말고 `record list`나 `zone list`로 반영 여부를 먼저 확인한다.
 - 조회와 수정 사이에 다른 사용자가 같은 대상을 바꾸면 CLI는 이를 막지 않고 그 변경을 덮어쓴다. 중요한 레코드는 `--dry-run` 결과와 현재 값을 비교한 뒤 `--yes`를 붙인다.
 - 입력 오류(zone 또는 레코드 없음, 이름과 타입 중복, SOA나 apex NS 대상, 바꿀 옵션 없음)는 쓰기 요청 전에 종료 코드 3으로 끝난다.
 - 서버가 요청을 거절하면(HTTP 400, 409) 서버가 준 메시지를 덧붙여 종료 코드 1로 끝난다.
@@ -163,7 +163,7 @@ nhncloud privatedns zone delete example.net. \
 ## 실측 메모
 
 - 조회 응답은 공공망 kr1에서 실제로 호출해 확인했다(2026-10-28). 단건 조회는 `zone`·`rrset` 객체로 오고, 서버가 만든 SOA·NS 레코드 세트는 `description`이 `null`이다.
-- zone 이름 필터는 끝에 `.`이 있어야 서버가 찾는다. CLI가 `.`을 붙여 보낸다.
+- zone 이름 필터는 끝에 `.`이 있어야 서버가 찾고 대소문자를 구분할 수 있다. 그래서 CLI는 `--name` 을 서버에 보내지 않고 전체 목록을 받아 대소문자와 끝 `.` 을 무시해 거른다.
 - 쓰기 명령도 공공망 kr1의 임시 zone으로 생성부터 삭제까지 확인했다(2026-10-28).
   - zone 생성 응답은 `status: BUILD`이고, 바로 다음 `zone get`에서 `ACTIVE`였다. VPC를 더할 때도 잠시 `BUILD`가 된다.
   - 생성 응답의 `updated_at`은 `created_at`과 같은 값으로 왔다. 문서가 `null` 가능성을 배제하지 않아 CLI 타입 가드는 zone 과 레코드 세트 생성 응답 모두 `updated_at: null` 을 받고(`client.test.ts`), 출력은 빈 문자열이다.

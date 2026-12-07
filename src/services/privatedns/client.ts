@@ -85,12 +85,13 @@ const WRITE_UNKNOWN_HINT: Record<"zone" | "record", string> = {
 };
 
 /**
- * 쓰기 요청의 오류를 변환한다. 시간 초과·연결 오류는 서버 반영 여부를 알 수 없으므로 확인 안내를 덧붙인다.
- * HTTP 오류 응답에는 덧붙이지 않는다. 2xx 응답의 형식 오류는 zoneOf·rrsetOf 가 안내를 직접 붙인다.
+ * 쓰기 요청의 오류를 변환한다. 시간 초과·연결 오류와 5xx 는 서버 반영 여부를 알 수 없으므로 확인 안내를 덧붙인다.
+ * 5xx 는 게이트웨이가 돌려줘도 뒤쪽 서버가 이미 반영했을 수 있다. 4xx 에는 덧붙이지 않는다. 2xx 응답의 형식 오류는 zoneOf·rrsetOf 가 안내를 직접 붙인다.
  */
 async function toPrivateDnsWriteError(err: unknown, target: "zone" | "record"): Promise<NhnCloudCliError> {
   const base = await toNetworkWriteError(err);
   const unknownOutcome = err instanceof TimeoutError ||
+    (err instanceof HTTPError && err.response.status >= 500) ||
     (err instanceof Error && !(err instanceof HTTPError) && !(err instanceof NhnCloudCliError));
   if (!unknownOutcome) return base;
   return new NhnCloudCliError(`${base.message}\n${WRITE_UNKNOWN_HINT[target]}`, base.exitCode);

@@ -108,9 +108,9 @@ describe("privatedns record", () => {
     expect(dns.createRecordSet).not.toHaveBeenCalled();
   });
 
-  it("list 는 --name, --type 을 서버에 전달하고 --quiet 용 ids 를 낸다", async () => {
+  it("list 는 --type 만 서버에 전달하고 --name 은 대소문자를 무시해 거르며 --quiet 용 ids 를 낸다", async () => {
     await run(["list", "example.net", "--name", "WWW", "--type", "a"]);
-    expect(dns.listRecordSets).toHaveBeenCalledWith("zone-1", { name: "WWW.example.net.", type: "A" });
+    expect(dns.listRecordSets).toHaveBeenCalledWith("zone-1", { type: "A" });
     expect(lastCall().ids).toEqual(["r-www"]);
   });
 
@@ -157,6 +157,29 @@ describe("privatedns record", () => {
     dns.updateRecordSet.mockResolvedValue({ ...www, updated_at: null });
     await run(["update", "example.net", "www", "--ttl", "600", "--yes"]);
     expect(lastCall().rows).toContainEqual(["updated_at", ""]);
+  });
+
+  it("update 는 목록 항목이 아니라 단건 조회한 최신 값을 병합 기준으로 쓴다", async () => {
+    dns.getRecordSet.mockResolvedValue({ ...www, records: [{ content: "10.0.0.7" }], description: "최신" });
+    await run(["update", "example.net", "www", "--ttl", "600", "--yes"]);
+    expect(dns.getRecordSet).toHaveBeenCalledWith("zone-1", "r-www");
+    expect(dns.updateRecordSet).toHaveBeenCalledWith("zone-1", "r-www", {
+      type: "A",
+      records: [{ content: "10.0.0.7" }],
+      ttl: 600,
+      description: "최신",
+    });
+  });
+
+  it("create 는 zone apex NS 를 update 안내 없이 거부한다", async () => {
+    const err = await run(["create", "example.net", "--name", "@", "--type", "NS", "--record", "ns.example.net.", "--yes"]).then(
+      () => { throw new Error("거부되어야 합니다"); },
+      (e: unknown) => e as Error,
+    );
+    expect(err).toMatchObject({ exitCode: EXIT_PARAM_ERROR });
+    expect(err.message).toContain("zone apex NS");
+    expect(err.message).not.toContain("record update");
+    expect(dns.createRecordSet).not.toHaveBeenCalled();
   });
 
   it("update --ttl 은 현재 records 와 설명을 보존한다", async () => {

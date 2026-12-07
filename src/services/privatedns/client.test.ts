@@ -182,6 +182,12 @@ describe("PrivateDnsClient 쓰기 오류", () => {
     await expect(client.deleteZone("zone-1")).rejects.toThrow(/요청이 반영됐는지 알 수 없습니다[\s\S]*privatedns zone list/);
   });
 
+  it("HTTP 504 는 게이트웨이 뒤에서 반영됐을 수 있어 반영 여부 불명 안내를 붙인다", async () => {
+    const client = new PrivateDnsClient("token", endpoint);
+    vi.mocked(ky.put).mockImplementation(() => { throw makeHttpError(504); });
+    await expect(client.updateZone("zone-1", { description: "d", networks: [] } as never)).rejects.toThrow(/요청이 반영됐는지 알 수 없습니다[\s\S]*privatedns zone list/);
+  });
+
   it("HTTP 400 은 서버 거부 사유를 붙이고 반영 여부 안내는 붙이지 않는다", async () => {
     const client = new PrivateDnsClient("token", endpoint);
     const body = JSON.stringify({ NeutronError: { message: "Invalid record" } });

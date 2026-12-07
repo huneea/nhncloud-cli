@@ -390,7 +390,7 @@ flowchart TD
   F -->|아니다, --yes 있음| G[쓰기 요청]
   G -->|HTTP 400, 409| K[서버 NeutronError.message 덧붙여 종료]
   G -->|HTTP 404| N[대상 없음 API 오류]
-  G -->|시간 초과, 연결 오류| X[반영 여부 불명, list 로 확인 안내]
+  G -->|HTTP 5xx, 시간 초과, 연결 오류| X[반영 여부 불명, list 로 확인 안내]
   G -->|성공| OK[결과 출력, 종료 코드 0]
 ```
 

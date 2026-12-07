@@ -71,9 +71,11 @@ describe("privatedns zone", () => {
     expect(lastCall().ids).toEqual(["zone-1"]);
   });
 
-  it("list --name 은 끝 . 을 붙여 서버에 보낸다", async () => {
-    await run(["list", "--name", "example.net"]);
-    expect(dns.listZones).toHaveBeenCalledWith({ name: "example.net." });
+  it("list --name 은 서버 필터 없이 전체 목록을 받아 대소문자와 끝 . 을 무시해 거른다", async () => {
+    dns.listZones.mockResolvedValue([zone, { ...zone, id: "zone-2", name: "other.net." }]);
+    await run(["list", "--name", "Example.NET"]);
+    expect(dns.listZones).toHaveBeenCalledWith();
+    expect(lastCall().ids).toEqual([zone.id]);
   });
 
   it("update 응답의 updated_at 이 null 이면 빈 문자열로 출력한다", async () => {

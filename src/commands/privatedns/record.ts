@@ -10,6 +10,7 @@ import { outputDryRun, requireWriteMode } from "../write-mode.js";
 import {
   assertWritableRecordSet,
   comparableName,
+  isProtectedRecordSet,
   mergeRecordSetUpdate,
   parseRecordType,
   resolvePrivateDnsClients,
@@ -98,8 +99,8 @@ const listCommand = withPrivateDnsOptions(
   const rrsets = await withSpinner("레코드 세트 목록 조회 중...", async () => {
     const zone = await resolveZone(dns, zoneInput);
     const name = nameInput === undefined ? undefined : toRecordName(nameInput, zone.name);
-    const listed = await dns.listRecordSets(zone.id, { name, type });
-    // 서버 이름 필터가 대소문자를 구분할 수 있어, 받은 결과를 정규화 비교로 한 번 더 거른다.
+    // 서버 이름 필터는 대소문자를 구분할 수 있어, 이름은 서버에서 거르지 않고 대소문자를 무시해 거른다.
+    const listed = await dns.listRecordSets(zone.id, type === undefined ? undefined : { type });
     return name === undefined ? listed : listed.filter((rrset) => comparableName(rrset.name) === comparableName(name));
   });
 
@@ -162,6 +163,9 @@ const createCommand = withPrivateDnsOptions(
   const planned = await withSpinner("레코드 세트 생성 준비 중...", async () => {
     const zone = await resolveZone(dns, zoneInput);
     const name = toRecordName(nameInput, zone.name);
+    if (isProtectedRecordSet({ name, type }, zone.name)) {
+      throw paramError(`zone apex NS 레코드 세트는 서버가 관리하므로 만들거나 바꿀 수 없습니다: ${name}`);
+    }
     const existing = (await dns.listRecordSets(zone.id)).find(
       (rrset) => rrset.name.toLowerCase() === name.toLowerCase() && rrset.type === type,
     );
@@ -224,7 +228,9 @@ const updateCommand = withPrivateDnsOptions(
 
   const planned = await withSpinner("레코드 세트 수정 준비 중...", async () => {
     const zone = await resolveZone(dns, zoneInput);
-    const current = await resolveRecordSet(dns, zone, recordInput, type);
+    const found = await resolveRecordSet(dns, zone, recordInput, type);
+    // 목록 항목이 아니라 단건 조회한 최신 값을 PUT 전체 교체의 병합 기준으로 쓴다.
+    const current = await dns.getRecordSet(zone.id, found.id);
     assertWritableRecordSet(current, zone.name);
     return {
       zoneId: zone.id,

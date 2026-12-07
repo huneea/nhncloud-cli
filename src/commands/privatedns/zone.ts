@@ -74,8 +74,8 @@ const listCommand = withPrivateDnsOptions(
   const nameInput = optionalInput(opts.name, "--name");
   const name = nameInput === undefined ? undefined : normalizeZoneName(nameInput);
   const { dns } = await resolvePrivateDnsClients(opts);
-  const listed = await withSpinner("zone 목록 조회 중...", () => dns.listZones({ name }));
-  // 서버 이름 필터가 대소문자를 구분할 수 있어, 받은 결과를 정규화 비교로 한 번 더 거른다.
+  // 서버 이름 필터는 대소문자를 구분할 수 있어, 서버에서 거르지 않고 전체 목록을 대소문자를 무시해 거른다.
+  const listed = await withSpinner("zone 목록 조회 중...", () => dns.listZones());
   const zones = name === undefined ? listed : listed.filter((zone) => comparableName(zone.name) === comparableName(name));
 
   output(opts, {
