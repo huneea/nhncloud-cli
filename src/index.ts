@@ -106,6 +106,8 @@ import { poolCommand as loadBalancerPoolCommand } from "./commands/loadbalancer/
 import { healthMonitorCommand as loadBalancerHealthMonitorCommand } from "./commands/loadbalancer/healthmonitor.js";
 import { l7PolicyCommand as loadBalancerL7PolicyCommand } from "./commands/loadbalancer/l7policy.js";
 import { certificateCommand as loadBalancerCertificateCommand } from "./commands/loadbalancer/certificate.js";
+import { recordCommand as privateDnsRecordCommand } from "./commands/privatedns/record.js";
+import { zoneCommand as privateDnsZoneCommand } from "./commands/privatedns/zone.js";
 
 const rootAgentHints = `
 Agent hints:
@@ -167,6 +169,16 @@ Agent workflow:
   5. 대상 변경은 기본으로 재바인딩한다. exit code 1이면 rebind.failed[].retry_argv를 읽는다.
   6. listener·pool·healthmonitor·l7policy·certificate 쓰기는 먼저 --dry-run 으로 요청 본문을 확인하고 --yes 로 보낸다.
   7. 쓰기 뒤 HTTP 409 면 loadbalancer get 으로 provisioning_status 가 ACTIVE 인지 보고 다시 실행한다.
+`;
+
+const privatednsAgentWorkflow = `
+Agent workflow:
+  1. nhncloud privatedns zone list --json
+  2. nhncloud privatedns record list <zone> --json
+  3. nhncloud privatedns record create <zone> --name <name> --type A --record <ip> --dry-run --json
+  4. 같은 명령을 --yes 로 보낸다. 수정은 record update 로 바꿀 옵션만 준다(나머지는 현재 값 유지).
+  5. 이름이 같은 레코드 세트가 여럿이면 --type 을 붙인다. SOA 와 zone apex NS 는 바꿀 수 없다.
+  6. zone 생성 직후 상태는 BUILD 다. zone get 으로 ACTIVE 를 확인한 뒤 레코드를 만든다.
 `;
 
 const ncrAgentWorkflow = `
@@ -351,6 +363,15 @@ loadbalancerCommand.addCommand(loadBalancerL7PolicyCommand);
 loadbalancerCommand.addCommand(loadBalancerCertificateCommand);
 
 program.addCommand(loadbalancerCommand);
+
+// privatedns 커맨드 그룹
+const privatednsCommand = new Command("privatedns")
+  .description("Private DNS zone·레코드 세트 조회·관리")
+  .addHelpText("after", privatednsAgentWorkflow);
+privatednsCommand.addCommand(privateDnsZoneCommand);
+privatednsCommand.addCommand(privateDnsRecordCommand);
+
+program.addCommand(privatednsCommand);
 
 // ncr 커맨드 그룹
 const ncrCommand = new Command("ncr")
