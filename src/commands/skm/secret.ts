@@ -202,7 +202,7 @@ const patchCommand = withSkmOptions(
 });
 
 export const secretCommand = new Command("secret")
-  .description("SKM 기밀 데이터 조회와 수정")
+  .description("SKM 기밀 데이터 조회와 수정 (새로 만들기는 skm key create --type secret)")
   .addCommand(getCommand)
   .addCommand(updateCommand)
   .addCommand(patchCommand);
