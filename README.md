@@ -103,6 +103,7 @@ CLI 를 새 버전으로 올린 뒤에는 `nhncloud skills update` 를 한 번 �
 | Block Storage | `nhncloud volume` | [IaaS](skills/nhncloud-cli/references/iaas.md) |
 | Floating IP | `nhncloud floatingip` | [IaaS](skills/nhncloud-cli/references/iaas.md) |
 | Load Balancer, 리스너, 풀, L7, 인증서, IP ACL | `nhncloud loadbalancer` | [Load Balancer](skills/nhncloud-cli/references/loadbalancer.md) |
+| Private DNS zone, 레코드 세트 | `nhncloud privatedns` | [Private DNS](skills/nhncloud-cli/references/privatedns.md) |
 | Log & Crash | `nhncloud logncrash` | [Log & Crash](skills/nhncloud-cli/references/logncrash.md) |
 | Deploy | `nhncloud deploy` | [Deploy](skills/nhncloud-cli/references/deploy.md) |
 | Container Registry | `nhncloud ncr` | [NCR](skills/nhncloud-cli/references/ncr.md) |
@@ -141,7 +142,10 @@ nhncloud floatingip list                                      # Floating IP
 nhncloud loadbalancer list                                    # 로드밸런서
 nhncloud loadbalancer listener list --loadbalancer <lb>       # 로드밸런서 리스너
 nhncloud loadbalancer certificate upload --name <name> --certificate-file cert.pem --private-key-file key.pem --dry-run  # TLS 인증서 업로드 미리보기
+nhncloud privatedns zone list                                 # Private DNS zone 목록
+nhncloud privatedns record create <zone> --name www --type A --record 10.0.0.1 --dry-run  # 레코드 세트 생성 미리보기
 nhncloud ncr list                                             # 컨테이너 레지스트리
+nhncloud ncr login example-kr1-registry.container.nhncloud.com --dry-run  # Docker 로그인 미리보기
 nhncloud nks cluster list                                     # Kubernetes 클러스터
 nhncloud deploy artifacts                                     # 배포 아티팩트
 nhncloud deploy scenarios --artifact-id <id> --server-group-id <id>  # 서버그룹 시나리오
@@ -152,10 +156,24 @@ nhncloud logncrash export --query '<lucene>' --from 1h --to now --output logs.js
 nhncloud apigateway service list                              # API Gateway 서비스
 nhncloud apigateway stage deploy create <service-id> <stage-id> --yes  # API Gateway 스테이지 배포
 nhncloud skm key list <keystore-id>                           # Secure Key Manager 키 목록
+printf '%s' "$VALUE" | nhncloud skm key create <keystore-id> --type secret --name <name>   # 기밀 데이터 새로 만들기
 nhncloud skm secret get <key-id> --quiet                      # 기밀 데이터 원문
 nhncloud skm secret get <key-id> --field <name> --quiet       # JSON 기밀 데이터의 필드 하나
 printf '%s' "$VALUE" | nhncloud skm secret patch <key-id> <field> --replace --yes   # JSON 기밀 데이터의 필드 하나만 바꾸기
 nhncloud rds-mysql user list <db-instance-id>                  # RDS for MySQL DB 사용자 목록
+nhncloud rds-mysql binlog list <db-instance-id> --deletable   # 삭제할 수 있는 바이너리 로그
+nhncloud rds-mysql binlog purge <db-instance-id> --before mysql-bin.000010   # 지울 파일 수와 크기만 미리보기
+nhncloud rds-mysql storage expand <db-instance-id> --size 300 --yes --wait    # 스토리지를 300GB 로 늘리고 완료까지 대기
+nhncloud rds-mysql backup create --name nightly --method full --instance <db-instance-id>   # 수동 백업 미리보기
+nhncloud rds-mysql restore point-in-time <db-instance-id> --name restored --time 2026-01-31T09:00:00+09:00   # 시점 복원 미리보기. 새 DB 인스턴스를 만든다
+nhncloud rds-mysql log-file get <db-instance-id> error.log --type error   # 로그 파일 내용 (최대 65533 바이트)
+nhncloud rds-mysql notification-group get <notification-group-id>   # 알림 그룹이 감시하는 DB 인스턴스와 사용자 그룹
+nhncloud rds-mysql notification-group update <notification-group-id> --add-instance <db-instance-id>   # 감시 대상 추가 미리보기
+nhncloud rds-mysql metric statistics <db-instance-id> --metric CPU_USAGE --last 1h   # 최근 1시간 성능 지표
+nhncloud rds-mysql db-security-group rule create <db-security-group-id> --direction ingress --cidr 10.0.0.0/24 --port db   # 규칙 추가 미리보기
+nhncloud rds-mysql flavor list                                # RDS for MySQL DB 인스턴스 사양 (create 에 넣을 ID)
+nhncloud rds-mysql instance restart <db-instance-id> --online-failover   # 고가용성 DB 인스턴스를 장애 조치로 재시작 (미리보기)
+nhncloud rds-mysql instance delete <db-instance-id>           # 삭제 미리보기. 삭제 보호가 켜져 있으면 막는다
 nhncloud rds-mysql user create <db-instance-id> --name app --host '10.0.0.%' --authority crud --password-file ./pw.txt   # 미리보기
 nhncloud rds-mysql user create <db-instance-id> --name app --host '10.0.0.%' --authority crud --password-file ./pw.txt --yes --wait   # 반영하고 완료까지 대기
 nhncloud dnsplus zone list                                    # DNS Plus 존 목록
@@ -166,7 +184,7 @@ nhncloud pipeline execute <pipeline-name> --dry-run          # Pipeline 수동 �
 nhncloud pipeline execute <pipeline-name> --yes              # Pipeline 수동 실행
 ```
 
-삭제처럼 되돌리기 어려운 일부 명령은 `--yes` 를 붙여야 실행돼요. 비대화형 환경에서 `--yes` 가 없으면 API 를 호출하기 전에 끝나요. `dnsplus recordset create`·`delete` 와 `pipeline execute` 는 `--yes` 나 `--dry-run` 이 없으면 API 를 호출하기 전에 끝나요. `rds-mysql` 쓰기 명령과 `skm secret patch` 는 `--yes` 가 없으면 바뀔 내용만 보여 주는 미리보기로 끝나요.
+삭제처럼 되돌리기 어려운 일부 명령은 `--yes` 를 붙여야 실행돼요. 비대화형 환경에서 `--yes` 가 없으면 API 를 호출하기 전에 끝나요. `dnsplus recordset create`·`delete` 와 `privatedns` 의 zone·record 생성·수정·삭제, `pipeline execute` 는 `--yes` 나 `--dry-run` 이 없으면 API 를 호출하기 전에 끝나요. `rds-mysql` 쓰기 명령과 `skm secret patch` 는 `--yes` 가 없으면 바뀔 내용만 보여 주는 미리보기로 끝나요.
 확인 없이 바로 실행되는 변경 명령도 있으니, 에이전트에게 맡기기 전에 [공통 가이드](skills/nhncloud-cli/references/common.md)의 「되돌릴 수 없는 명령」 절을 먼저 봐 주세요.
 
 명령과 옵션은 `--help` 로 볼 수 있어요.
@@ -176,6 +194,16 @@ nhncloud --help
 nhncloud instance --help
 nhncloud instance create --help
 ```
+
+### NCR Docker 로그인
+
+`nhncloud ncr login <registry-address> --profile <name>`을 실행하면 Docker가 프로필의 User Access Key로 NCR에 로그인한다.
+주소를 생략하면 해당 프로필의 NCR 목록을 조회한다. 로그인할 호스트가 하나면 자동으로 사용하고, 여러 개면 터미널에서 고른다.
+목록 조회에는 프로필의 NCR appkey가 필요하다.
+`--dry-run`은 주소와 자격증명을 가린 명령을 보여 준다.
+
+Docker에 자격증명 저장 도구가 없으면 Docker가 설정 파일(기본 `~/.docker/config.json`)에 자격증명을 암호화 없이 base64로 저장할 수 있다.
+Docker의 `credsStore`에 자격증명 저장 도구를 설정하는 것을 권장한다. macOS에서는 `osxkeychain`을 사용할 수 있다.
 
 ### 출력 형식을 골라요
 

@@ -53,6 +53,7 @@ import { volumeCommand as instanceVolumeCommand } from "./commands/instance/volu
 import { volumesCommand } from "./commands/instance/volumes.js";
 import { securityGroupCommand as instanceSecurityGroupCommand } from "./commands/instance/security-group.js";
 import { listCommand as ncrListCommand } from "./commands/ncr/list.js";
+import { loginCommand as ncrLoginCommand } from "./commands/ncr/login.js";
 import { getCommand as ncrGetCommand } from "./commands/ncr/get.js";
 import { imagesCommand as ncrImagesCommand } from "./commands/ncr/images.js";
 import { tagsCommand as ncrTagsCommand } from "./commands/ncr/tags.js";
@@ -77,6 +78,20 @@ import { instanceCommand as rdsMysqlInstanceCommand } from "./commands/rds-mysql
 import { schemaCommand as rdsMysqlSchemaCommand } from "./commands/rds-mysql/schema.js";
 import { userCommand as rdsMysqlUserCommand } from "./commands/rds-mysql/user.js";
 import { jobCommand as rdsMysqlJobCommand } from "./commands/rds-mysql/job.js";
+import { backupCommand as rdsMysqlBackupCommand, backupInfoCommand as rdsMysqlBackupInfoCommand } from "./commands/rds-mysql/backup.js";
+import { binlogCommand as rdsMysqlBinlogCommand } from "./commands/rds-mysql/binlog.js";
+import { haCommandGroup as rdsMysqlHaCommand } from "./commands/rds-mysql/ha.js";
+import { parameterGroupCommand as rdsMysqlParameterGroupCommand } from "./commands/rds-mysql/parameter-group.js";
+import { availabilityZoneCommand as rdsMysqlAvailabilityZoneCommand, dbVersionCommand as rdsMysqlDbVersionCommand, flavorCommand as rdsMysqlFlavorCommand, projectCommand as rdsMysqlProjectCommand, subnetCommand as rdsMysqlSubnetCommand } from "./commands/rds-mysql/lookup.js";
+import { storageCommand as rdsMysqlStorageCommand } from "./commands/rds-mysql/storage.js";
+import { restoreCommand as rdsMysqlRestoreCommand } from "./commands/rds-mysql/restore.js";
+import { certificateCommand as rdsMysqlCertificateCommand } from "./commands/rds-mysql/certificate.js";
+import { logFileCommand as rdsMysqlLogFileCommand } from "./commands/rds-mysql/log-file.js";
+import { dbSecurityGroupCommand as rdsMysqlDbSecurityGroupCommand } from "./commands/rds-mysql/security-group.js";
+import { userGroupCommand as rdsMysqlUserGroupCommand } from "./commands/rds-mysql/user-group.js";
+import { notificationGroupCommand as rdsMysqlNotificationGroupCommand } from "./commands/rds-mysql/notification-group.js";
+import { metricCommand as rdsMysqlMetricCommand } from "./commands/rds-mysql/metric.js";
+import { eventCommand as rdsMysqlEventCommand, eventSubscriptionCommand as rdsMysqlEventSubscriptionCommand } from "./commands/rds-mysql/event.js";
 import { zoneCommand as dnsplusZoneCommand } from "./commands/dnsplus/zone.js";
 import { recordsetCommand as dnsplusRecordsetCommand } from "./commands/dnsplus/recordset.js";
 import { executeCommand as pipelineExecuteCommand } from "./commands/pipeline/execute.js";
@@ -92,6 +107,8 @@ import { poolCommand as loadBalancerPoolCommand } from "./commands/loadbalancer/
 import { healthMonitorCommand as loadBalancerHealthMonitorCommand } from "./commands/loadbalancer/healthmonitor.js";
 import { l7PolicyCommand as loadBalancerL7PolicyCommand } from "./commands/loadbalancer/l7policy.js";
 import { certificateCommand as loadBalancerCertificateCommand } from "./commands/loadbalancer/certificate.js";
+import { recordCommand as privateDnsRecordCommand } from "./commands/privatedns/record.js";
+import { zoneCommand as privateDnsZoneCommand } from "./commands/privatedns/zone.js";
 
 const rootAgentHints = `
 Agent hints:
@@ -155,11 +172,22 @@ Agent workflow:
   7. 쓰기 뒤 HTTP 409 면 loadbalancer get 으로 provisioning_status 가 ACTIVE 인지 보고 다시 실행한다.
 `;
 
+const privatednsAgentWorkflow = `
+Agent workflow:
+  1. nhncloud privatedns zone list --json
+  2. nhncloud privatedns record list <zone> --json
+  3. nhncloud privatedns record create <zone> --name <name> --type A --record <ip> --dry-run --json
+  4. 같은 명령을 --yes 로 보낸다. 수정은 record update 로 바꿀 옵션만 준다(나머지는 현재 값 유지).
+  5. 이름이 같은 레코드 세트가 여럿이면 --type 을 붙인다. SOA 와 zone apex NS 는 바꿀 수 없다.
+  6. zone 생성 직후 상태는 BUILD 다. zone get 으로 ACTIVE 를 확인한 뒤 레코드를 만든다.
+`;
+
 const ncrAgentWorkflow = `
 Agent workflow:
   1. nhncloud ncr list --json
   2. nhncloud ncr images <registry> --json
   3. nhncloud ncr tags <registry> <repository> --json
+  Docker 로그인 명령 미리보기: nhncloud ncr login <registry-address> --dry-run
 `;
 
 const nksAgentWorkflow = `
@@ -337,11 +365,21 @@ loadbalancerCommand.addCommand(loadBalancerCertificateCommand);
 
 program.addCommand(loadbalancerCommand);
 
+// privatedns 커맨드 그룹
+const privatednsCommand = new Command("privatedns")
+  .description("Private DNS zone·레코드 세트 조회·관리")
+  .addHelpText("after", privatednsAgentWorkflow);
+privatednsCommand.addCommand(privateDnsZoneCommand);
+privatednsCommand.addCommand(privateDnsRecordCommand);
+
+program.addCommand(privatednsCommand);
+
 // ncr 커맨드 그룹
 const ncrCommand = new Command("ncr")
   .description("NHN Container Registry 관련 명령")
   .addHelpText("after", ncrAgentWorkflow);
 ncrCommand.addCommand(ncrListCommand);
+ncrCommand.addCommand(ncrLoginCommand);
 ncrCommand.addCommand(ncrGetCommand);
 ncrCommand.addCommand(ncrImagesCommand);
 ncrCommand.addCommand(ncrTagsCommand);
@@ -393,11 +431,31 @@ program.addCommand(skmCommand);
 
 // RDS for MySQL 커맨드 그룹
 const rdsMysqlCommand = new Command("rds-mysql")
-  .description("NHN Cloud RDS for MySQL DB 인스턴스·스키마·사용자 명령");
+  .description("NHN Cloud RDS for MySQL DB 인스턴스·스키마·사용자·파라미터 그룹·바이너리 로그·스토리지·백업·고가용성 조회와 변경, 사양·서브넷 조회 명령");
 rdsMysqlCommand.addCommand(rdsMysqlInstanceCommand);
 rdsMysqlCommand.addCommand(rdsMysqlSchemaCommand);
 rdsMysqlCommand.addCommand(rdsMysqlUserCommand);
 rdsMysqlCommand.addCommand(rdsMysqlJobCommand);
+rdsMysqlCommand.addCommand(rdsMysqlParameterGroupCommand);
+rdsMysqlCommand.addCommand(rdsMysqlBinlogCommand);
+rdsMysqlCommand.addCommand(rdsMysqlStorageCommand);
+rdsMysqlCommand.addCommand(rdsMysqlBackupInfoCommand);
+rdsMysqlCommand.addCommand(rdsMysqlBackupCommand);
+rdsMysqlCommand.addCommand(rdsMysqlRestoreCommand);
+rdsMysqlCommand.addCommand(rdsMysqlCertificateCommand);
+rdsMysqlCommand.addCommand(rdsMysqlLogFileCommand);
+rdsMysqlCommand.addCommand(rdsMysqlHaCommand);
+rdsMysqlCommand.addCommand(rdsMysqlDbSecurityGroupCommand);
+rdsMysqlCommand.addCommand(rdsMysqlUserGroupCommand);
+rdsMysqlCommand.addCommand(rdsMysqlNotificationGroupCommand);
+rdsMysqlCommand.addCommand(rdsMysqlMetricCommand);
+rdsMysqlCommand.addCommand(rdsMysqlEventCommand);
+rdsMysqlCommand.addCommand(rdsMysqlEventSubscriptionCommand);
+rdsMysqlCommand.addCommand(rdsMysqlFlavorCommand);
+rdsMysqlCommand.addCommand(rdsMysqlDbVersionCommand);
+rdsMysqlCommand.addCommand(rdsMysqlSubnetCommand);
+rdsMysqlCommand.addCommand(rdsMysqlAvailabilityZoneCommand);
+rdsMysqlCommand.addCommand(rdsMysqlProjectCommand);
 
 program.addCommand(rdsMysqlCommand);
 
