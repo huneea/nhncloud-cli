@@ -98,6 +98,48 @@ describe("PipelineClient.execute", () => {
     expect(error.message).not.toContain(PIPELINE_UNKNOWN_OUTCOME_HINT);
   });
 
+  it("HTTP 4xx 본문의 봉투가 있으면 resultCode 와 resultMessage 를 보여 준다", async () => {
+    const url = "https://kr1-pipeline.api.nhncloudservice.com/x";
+    const errBody = JSON.stringify({ header: { isSuccessful: false, resultCode: 404001, resultMessage: "pipeline not found" } });
+    post.mockReturnValue(rejectWith(new HTTPError(new Response(errBody, { status: 404 }), new Request(url), {} as never)));
+
+    const error = await new PipelineClient(TOKEN, APPKEY, "kr1").execute("demo").catch((e) => e);
+
+    expect(error).toMatchObject({ exitCode: EXIT_API_ERROR });
+    expect(error.message).toContain("API 호출 실패 (404): pipeline not found (resultCode: 404001)");
+    expect(error.message).not.toContain(PIPELINE_UNKNOWN_OUTCOME_HINT);
+  });
+
+  it("HTTP 504 는 뒤쪽 서버가 접수했을 수 있어 재실행 금지 문구를 붙인다", async () => {
+    const url = "https://kr1-pipeline.api.nhncloudservice.com/x";
+    post.mockReturnValue(rejectWith(new HTTPError(new Response("", { status: 504 }), new Request(url), {} as never)));
+
+    const error = await new PipelineClient(TOKEN, APPKEY, "kr1").execute("demo").catch((e) => e);
+
+    expect(error).toMatchObject({ exitCode: EXIT_API_ERROR });
+    expect(error.message).toContain("504");
+    expect(error.message).toContain(PIPELINE_UNKNOWN_OUTCOME_HINT);
+  });
+
+  it("200 응답이 봉투 형식이 아니면 내부 오류 문구 없이 재실행 금지 문구를 낸다", async () => {
+    post.mockReturnValue(respond(""));
+
+    const error = await new PipelineClient(TOKEN, APPKEY, "kr1").execute("demo").catch((e) => e);
+
+    expect(error).toMatchObject({ exitCode: EXIT_API_ERROR });
+    expect(error.message).toContain("응답 형식이 올바르지 않습니다");
+    expect(error.message).not.toContain("Cannot read properties");
+    expect(error.message).toContain(PIPELINE_UNKNOWN_OUTCOME_HINT);
+  });
+
+  it("lastExecutionId 가 숫자로 와도 성공으로 보고 문자열로 맞춘다", async () => {
+    post.mockReturnValue(respond({ header: ok, body: { ...body, lastExecutionId: 12345 } }));
+
+    const result = await new PipelineClient(TOKEN, APPKEY, "kr1").execute("demo");
+
+    expect(result.lastExecutionId).toBe("12345");
+  });
+
   it("HTTP 401 은 인증 오류 코드를 유지한다", async () => {
     const url = "https://kr1-pipeline.api.nhncloudservice.com/x";
     post.mockReturnValue(rejectWith(new HTTPError(new Response("{}", { status: 401 }), new Request(url), {} as never)));

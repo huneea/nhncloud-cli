@@ -44,10 +44,10 @@
 | --- | --- | --- |
 | R1 | `pipeline execute <pipeline-name>` 은 v1.1 실행 API 를 한 번 호출한다 | `--yes` 로 실행하면 선택한 region host 의 `/api/anchor/v1.1/pipelines/<인코딩한 이름>/execute` 에 POST 가 정확히 한 번 가고 세 헤더가 실린다. 이름의 `/`·공백은 경로에서 인코딩된다 |
 | R2 | 실행은 `--yes` 나 `--dry-run` 을 요구한다 | 둘 다 없으면 토큰 발급과 API 호출 없이 `EXIT_PARAM_ERROR` 로 끝나고 stderr 에 두 flag 를 안내한다. `--dry-run` 은 API 를 호출하지 않고 보낼 method·URL·region·pipeline 이름을 출력하며 종료 코드 0 이다. appkey·토큰은 dry-run 출력에 나오지 않는다 |
-| R3 | 출력이 기본·`--json`·`--quiet` 에서 결정적이다 | 기본은 pipeline 이름·region·`lastExecutionId` 를 stdout 에 표로 쓴다. `--json` 은 응답 `body` 를 그대로 JSON 으로 쓴다. `--quiet` 는 `lastExecutionId` 한 줄만 쓴다. 진행·경고는 stderr 에만 간다 |
+| R3 | 출력이 기본·`--json`·`--quiet` 에서 결정적이다 | 기본은 pipeline 이름·region·`lastExecutionId` 를 stdout 에 표로 쓴다. `--json` 은 응답 `body` 에서 비밀값인 `appkey` 를 뺀 JSON 을 쓴다(리뷰 반영 2026-12-07). `--quiet` 는 `lastExecutionId` 한 줄만 쓴다. 진행·경고는 stderr 에만 간다 |
 | R4 | region 은 `--region` 으로 고르고 지원하지 않는 값은 호출 전에 거부한다 | 기본값 `kr1`. 일반망은 `kr1`·`kr3`, 공공망 profile 은 `kr1` 만 허용한다. 그 밖의 값은 토큰 발급 전에 `EXIT_PARAM_ERROR` 다. `X-NHN-REGION` 은 대문자(`KR1`·`KR3`)로 보낸다 |
 | R5 | appkey 는 profile 의 `pipeline.appkey` 로만 정한다 | `--app-key` 옵션은 없다([ADR-029](../../adr/029-appkey-profile-only.md)). 값이 없으면 토큰 발급 전에 `EXIT_CONFIG_ERROR` 로 끝나고 `nhncloud configure --pipeline-appkey` 를 안내한다. `configure --pipeline-appkey <key>` 는 credentials 에 저장하고 빈 값은 `EXIT_PARAM_ERROR` 다 |
-| R6 | API 실패는 기존 봉투·HTTP 오류 규칙으로 보고하고, 실행 여부를 모르는 실패는 재실행하지 말라고 안내한다 | `header.isSuccessful=false` 또는 HTTP 4xx·5xx 는 기존 규칙의 0 이 아닌 종료 코드와 stderr 메시지가 되고 stdout 은 비어 있다. 요청을 보낸 뒤 timeout·연결 끊김, 또는 성공 응답인데 `body.lastExecutionId` 문자열이 없으면 `EXIT_API_ERROR` 이고 메시지는 「실행이 접수됐을 수 있으니 콘솔 실행 이력을 확인하기 전에 다시 실행하지 마세요」를 담는다 |
+| R6 | API 실패는 기존 봉투·HTTP 오류 규칙으로 보고하고, 실행 여부를 모르는 실패는 재실행하지 말라고 안내한다 | `header.isSuccessful=false` 또는 HTTP 4xx 는 기존 규칙의 0 이 아닌 종료 코드와 stderr 메시지가 되고 stdout 은 비어 있다. HTTP 5xx, 요청을 보낸 뒤 timeout·연결 끊김, 봉투가 아닌 응답, 또는 성공 응답인데 `body.lastExecutionId`(문자열이나 숫자)가 없으면 `EXIT_API_ERROR` 이고 메시지는 「실행이 접수됐을 수 있으니 콘솔 실행 이력을 확인하기 전에 다시 실행하지 마세요」를 담는다 |
 | R7 | 문서와 명령 카탈로그가 구현과 맞다 | `nhncloud commands --json` 에 `pipeline execute` 와 그 옵션이 있고 README·스킬 reference·data-schema 가 같은 이름과 옵션을 적는다 |
 
 ## 설계

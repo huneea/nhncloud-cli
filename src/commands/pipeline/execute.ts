@@ -55,10 +55,12 @@ export const executeCommand = new Command("execute")
     }
 
     const id = sanitizeForTerminal(result.lastExecutionId);
+    // appkey 는 비밀값이라 --json 출력에서도 뺀다 (--dry-run 과 같다).
+    const { appkey: _appkey, ...raw } = result;
     output(opts, {
       headers: ["pipeline", "region", "lastExecutionId"],
       rows: [[sanitizeForTerminal(pipelineName), region, id]],
-      raw: result,
+      raw,
       ids: [id],
     });
   });

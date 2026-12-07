@@ -10,8 +10,17 @@ export interface PipelineExecuteResult {
   lastExecutionId: string;
 }
 
-export function isPipelineExecuteResult(value: unknown): value is PipelineExecuteResult {
-  if (typeof value !== "object" || value === null) return false;
-  const id = (value as Record<string, unknown>).lastExecutionId;
-  return typeof id === "string" && id.length > 0;
+/**
+ * 응답 body 를 실행 결과로 바꾼다. lastExecutionId 가 없으면 undefined 다.
+ * 공식 예시는 자리표시 문자열뿐이라 숫자로 와도 받고, 출력이 같도록 문자열로 맞춘다.
+ */
+export function toPipelineExecuteResult(value: unknown): PipelineExecuteResult | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const record = value as Record<string, unknown>;
+  const id = record.lastExecutionId;
+  let lastExecutionId: string | undefined;
+  if (typeof id === "string" && id.length > 0) lastExecutionId = id;
+  else if (typeof id === "number" && Number.isFinite(id)) lastExecutionId = String(id);
+  if (lastExecutionId === undefined) return undefined;
+  return { ...record, lastExecutionId } as PipelineExecuteResult;
 }

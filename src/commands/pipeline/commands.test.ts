@@ -156,10 +156,12 @@ describe("pipeline execute 명령", () => {
     expect(issuePipelineToken).toHaveBeenCalledWith("default", "real", { id: "<uak-id>", secret: "<uak-secret>" });
   });
 
-  it("--json 은 응답 body 를 그대로 쓴다", async () => {
+  it("--json 은 응답 body 에서 appkey 만 빼고 쓴다", async () => {
     await run("execute", "demo", "--yes", "--json");
 
-    expect(JSON.parse(stdout())).toEqual(body);
+    const { appkey: _appkey, ...withoutAppkey } = body;
+    expect(JSON.parse(stdout())).toEqual(withoutAppkey);
+    expect(stdout()).not.toContain("official-appkey");
   });
 
   it("--quiet 는 실행 ID 한 줄만 쓴다", async () => {

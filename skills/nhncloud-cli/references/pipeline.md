@@ -33,7 +33,7 @@ nhncloud pipeline execute <pipeline-name> --yes --region kr3
 | 형식 | stdout |
 |---|---|
 | 기본 | pipeline 이름·region·`lastExecutionId` 표 |
-| `--json` | 응답 `body` 그대로 |
+| `--json` | 응답 `body` 에서 `appkey` 를 뺀 JSON |
 | `--quiet` | `<execution-id>` 한 줄 |
 
 진행과 오류는 stderr 로 나간다.
@@ -47,7 +47,7 @@ nhncloud pipeline execute <pipeline-name> --yes --region kr3
 | 인증 오류 | HTTP 401·403 | 2 |
 | API 오류 | 그 밖의 실패, 접수 여부를 모르는 실패 | 1 |
 
-HTTP 4xx·5xx 와 `header.isSuccessful=false` 는 서버가 답한 확정 실패다.
-요청을 보낸 뒤 timeout·연결 끊김이 나거나, 성공 응답인데 `lastExecutionId` 가 없으면 실행이 접수됐을 수 있다.
+HTTP 4xx 와 `header.isSuccessful=false` 는 서버가 답한 확정 실패다. 4xx 본문에 봉투가 있으면 `resultCode` 와 `resultMessage` 를 보여 준다.
+HTTP 5xx, 요청을 보낸 뒤 timeout·연결 끊김, 봉투가 아닌 응답, 성공 응답인데 `lastExecutionId` 가 없는 경우는 실행이 접수됐을 수 있다. 5xx 는 게이트웨이가 돌려줘도 뒤쪽 서버가 실행을 접수했을 수 있다.
 이때는 오류 메시지의 안내대로 **콘솔 실행 이력을 확인하기 전에 다시 실행하지 않는다.** 재실행은 중복 배포다.
 CLI 는 실행을 자동으로 재시도하지 않는다.
